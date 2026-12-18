@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<link rel="icon" href="data:,">
+<title>Закрытый просмотр</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#402961,transparent 58%),#191126;color:#fcf9ff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(394px,90%);padding:36px 30px 24px;border:1px solid #ffffff24;border-radius:22px;background:#251937ed;box-shadow:0 25px 85px #0e071b70}
+h1{margin:18px 0 6px;font-size:26px;letter-spacing:-.7px}p{color:#cdbedc;font-size:15px;margin:0 0 24px}.symbol{display:grid;place-items:center;border:1px solid #ceafff33;width:50px;height:50px;border-radius:16px;background:#cda8ff14;color:#e7d4ff}
+label{font-size:14px}input,button{width:100%;border-radius:11px;font:inherit;padding:12px 14px}input{display:block;color:white;background:#140e20;border:1px solid #ffffff36;margin-top:8px}input:focus{outline:2px solid #c5a5f2}button{border:0;background:#e7d6fe;color:#25173b;font-weight:600;cursor:pointer;margin-top:16px}button:hover{background:#f9f4ff}button:disabled{opacity:.6;cursor:progress}#error{display:block;margin-top:14px;color:#ffcccf;font-size:14px;min-height:1.55em}
+</style></head>
+<body><main>
+<div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="25" height="25" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2" stroke-linecap="round"/></svg></div>
+<h1>Закрытый просмотр</h1><p>Введите пароль, чтобы открыть страницу.</p>
+<form autocomplete="off">
+<label>Пароль<input id="pass" autocomplete="off" type="password" maxlength="160" spellcheck="false" required></label>
+<button>Открыть</button><span id="error" role="status" aria-live="polite"></span>
+</form>
+<noscript>Для просмотра включите JavaScript.</noscript>
+</main>
+<script>
+'use strict';
+const form=document.querySelector('form'),pass=document.querySelector('#pass'),button=document.querySelector('button'),statusLine=document.querySelector('#error');
+const text=new TextEncoder(),salt=Uint8Array.from(atob('G8lV8zWTT+iUi0roPurfVA=='),c=>c.charCodeAt(0));
+form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  statusLine.textContent='';
+  button.disabled=true;
+  button.textContent='Проверяем…';
+  let phase=0;
+  try{
+    const input=await crypto.subtle.importKey('raw',text.encode(pass.value.trim()),'PBKDF2',false,['deriveKey']);
+    pass.value='';
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt},input,{name:'AES-GCM',length:256},false,['decrypt']);
+    const open=async id=>{
+      const response=await fetch('./b0e16577e4636830-'+id+'.bin',{cache:'no-store',credentials:'omit',redirect:'error'});
+      if(!response.ok)throw Error('resource');
+      const data=new Uint8Array(await response.arrayBuffer());
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:text.encode('preview/v1/'+id)},key,data.slice(12));
+    };
+    phase=1;
+    const packet=await open(0);
+    phase=2;
+    const data=JSON.parse(new TextDecoder().decode(packet));
+    let html=data.html;
+    const images=await Promise.all(data.files.map((_,n)=>open(n+1)));
+    images.forEach((bytes,n)=>{
+      const url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+      html=html.replaceAll(data.files[n],url);
+    });
+    document.open();
+    document.write(html);
+    document.close();
+  }catch(err){
+    statusLine.textContent=phase===1&&err.name==='OperationError'?'Неверный пароль. Попробуйте ещё раз.':'Не удалось открыть страницу. Обновите её и повторите попытку.';
+    button.disabled=false;
+    button.textContent='Открыть';
+    pass.focus();
+  }
+};
+</script></body></html>
